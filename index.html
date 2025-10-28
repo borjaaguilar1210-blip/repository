@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Mensajes Planetas 3D</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: black; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.152.2/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    // ESCENA BÁSICA
+    const scene = new THREE.Scene();
+
+    // CÁMARA
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+    camera.position.z = 50;
+
+    // RENDERIZADOR
+    const renderer = new THREE.WebGLRenderer({antialias:true});
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    // Controles del ratón
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableZoom = true;   // permite acercarte o alejarte con la rueda del ratón
+    controls.enablePan = false;   // desactiva mover lateralmente la cámara
+
+    // AJUSTAR VENTANA
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth/window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // PLANETAS DE EJEMPLO
+    const planetas = [];
+    const plataformas = ['WhatsApp', 'Instagram', 'Correo', 'Llamadas'];
+    // **Asegúrate de tener carpetas 'whatsapp', 'instagram', 'correo', 'llamadas'**
+    const carpetas = ['whatsapp', 'instagram', 'correo', 'llamadas']; 
+
+    for(let i=0; i<plataformas.length; i++){
+      const geometry = new THREE.SphereGeometry(5, 32, 32);
+      const material = new THREE.MeshBasicMaterial({color: 0xffffff, wireframe: true});
+      const planeta = new THREE.Mesh(geometry, material);
+      planeta.position.x = (i-1.5)*20;
+      planeta.userData = {
+        nombre: plataformas[i],
+        carpeta: carpetas[i] // Guardamos el nombre de la carpeta
+      };
+      scene.add(planeta);
+      planetas.push(planeta);
+    }
+
+    // Cargador de texturas
+    const loader = new THREE.TextureLoader();
+
+    // Función para crear mensajes de un planeta
+    function crearMensajes(carpeta, planetaX, planetaY) {
+      const mensajes = [];
+      // Asumimos 5 imágenes por carpeta, ajústalo si es necesario
+      for(let i=1; i<=5; i++){ 
+        // **IMPORTANTE: Las imágenes deben llamarse msg1.png, msg2.png, etc.**
+        const textura = loader.load(`${carpeta}/msg${i}.png`);
+        const geometry = new THREE.PlaneGeometry(4, 4);
+        const material = new THREE.MeshBasicMaterial({map: textura, transparent:true});
+        const mensaje = new THREE.Mesh(geometry, material);
+
+        // Posición inicial (plano en Z=5, esparcido en X e Y)
+        mensaje.position.set(
+          planetaX + (Math.random()-0.5)*5,
+          planetaY + (Math.random()-0.5)*5, // Se esparcirá alrededor de Y=0
+          5 // Todos los mensajes delante de los planetas
+        );
+
+        mensaje.visible = false; // inicialmente oculto
+        scene.add(mensaje);
+        mensajes.push(mensaje);
+      }
+      return mensajes;
+    }
+
+    // --- SECCIÓN CORREGIDA: Crear mensajes para TODOS los planetas ---
+    const todosLosMensajes = [];
+    planetas.forEach(planeta => {
+        const mensajesDelPlaneta = crearMensajes(
+            planeta.userData.carpeta, 
+            planeta.position.x, 
+            planeta.position.y
+        );
+        todosLosMensajes.push(mensajesDelPlaneta);
+    });
+    // todosLosMensajes ahora es un array de arrays:
+    // [ [msgWpp1, msgWpp2...], [msgInsta1, msgInsta2...], ... ]
+
+
+    // ANIMACIÓN
+    function animate(){
+      requestAnimationFrame(animate);
+      planetas.forEach(p => p.rotation.y += 0.01);
+      
+      // Distancia a la que se empiezan a mostrar los mensajes
+      const mostrarDistancia = 20; 
+
+      function actualizarMensajes(mensajes, planeta){
+        const distancia = camera.position.distanceTo(planeta.position);
+        mensajes.forEach(m => {
+          m.visible = distancia < mostrarDistancia;
+          if(m.visible){
+            // Escalar los mensajes para que sean más grandes cuanto más cerca estés
+            const factor = Math.max(0.1, 2 - distancia/mostrarDistancia);
+            m.scale.set(factor, factor, factor);
+          }
+        });
+      }
+
+      // --- SECCIÓN CORREGIDA: Actualizar TODOS los mensajes ---
+      for(let i=0; i<planetas.length; i++){
+        actualizarMensajes(todosLosMensajes[i], planetas[i]);
+      }
+      
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
